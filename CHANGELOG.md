@@ -6,6 +6,8 @@ The format is based on Keep a Changelog and this project adheres to SemVer.
 
 ## [Unreleased]
 
+## [0.1.15] - 2026-12-02
+
 - Patch the compatible development process-launcher lock entry and retain installed argument-parser/child-process regressions (#46).
 
 - Align the tokenless publication client, final main check and isolated npm configuration with the Schema release contract (#46).
@@ -210,6 +212,7 @@ The format is based on Keep a Changelog and this project adheres to SemVer.
 [0.1.11]: https://github.com/Plasius-LTD/gpu-fluid/releases/tag/v0.1.11
 [0.1.12]: https://github.com/Plasius-LTD/gpu-fluid/releases/tag/v0.1.12
 
-[Unreleased]: https://github.com/Plasius-LTD/gpu-fluid/compare/v0.1.14...HEAD
+[Unreleased]: https://github.com/Plasius-LTD/gpu-fluid/compare/v0.1.15...HEAD
 [0.1.13]: https://github.com/Plasius-LTD/gpu-fluid/releases/tag/v0.1.13
 [0.1.14]: https://github.com/Plasius-LTD/gpu-fluid/releases/tag/v0.1.14
+[0.1.15]: https://github.com/Plasius-LTD/gpu-fluid/releases/tag/v0.1.15
