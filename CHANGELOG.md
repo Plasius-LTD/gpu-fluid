@@ -6,6 +6,10 @@ The format is based on Keep a Changelog and this project adheres to SemVer.
 
 ## [Unreleased]
 
+- Patch the compatible development process-launcher lock entry and retain installed argument-parser/child-process regressions (#46).
+
+- Align the tokenless publication client, final main check and isolated npm configuration with the Schema release contract (#46).
+
 ## [0.1.14] - 2026-11-22
 
 - Refresh supported npm dependency and security tooling baselines; preserve runtime API contracts (weekly maintenance, 2026-11-22).
