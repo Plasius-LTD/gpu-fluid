@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import {createFluidSimulationChunkKey, createFluidBoundaryField, createFluidVoxelVolume, collectFluidImpactSeeds, fluidCellIndex, packFluidImpactParticles, packFluidImpactConfig} from "../src/index.js";
+import {createFluidSimulationChunkKey, createFluidBoundaryField, createFluidVoxelVolume, collectFluidImpactSeeds, collectFluidArrivalImpactSeeds, fluidCellIndex, packFluidImpactParticles, packFluidImpactConfig} from "../src/index.js";
 describe("water impact evidence", () => {
  it("packs bounded deterministic particles and checked uniform bytes",()=>{
    const seed={position:[0,1,2] as const,approachSpeed:1,foam:.2,receiver:"water" as const};
@@ -12,6 +12,9 @@ describe("water impact evidence", () => {
    expect(Array.from(new Uint32Array(bytes).slice(0,3))).toEqual([4,10,10]);
    expect(new Float32Array(bytes)[4]).toBe(.5);
    expect(()=>packFluidImpactConfig(4,10,10,1,.5,0,0)).toThrow();
+   expect(()=>packFluidImpactConfig(4,10,10,1/120,1e-100,0,0)).toThrow();
+   expect(()=>packFluidImpactConfig(4,10,10,1/120,.5,1e100,0)).toThrow();
+   expect(()=>packFluidImpactParticles([{...seed,position:[1e100,0,0]}],1)).toThrow();
  });
  it("requires downward motion and an actual supported receiver", () => {
    const sizeX=2,sizeY=3,sizeZ=2,chunkKey=createFluidSimulationChunkKey("falls",0,0,0);
@@ -23,7 +26,17 @@ describe("water impact evidence", () => {
    v.velocity[i*3+1]=-1;
    expect(collectFluidImpactSeeds(v,b)).toEqual([{position:[.5,1,.5],approachSpeed:1,foam:expect.closeTo(.2),receiver:"solid"}]);
    expect(collectFluidImpactSeeds(v,b,0)).toEqual([]);
+   expect(collectFluidArrivalImpactSeeds(v,v,b)).toEqual([]);
+   const before={...v,volumeFraction:v.volumeFraction.slice()};
+   before.volumeFraction[i]=.2;
+   expect(collectFluidArrivalImpactSeeds(before,v,b)).toHaveLength(1);
+   expect(collectFluidArrivalImpactSeeds(before,v,b,0)).toEqual([]);
+   expect(()=>collectFluidArrivalImpactSeeds({...before,sizeX:3},v,b)).toThrow();
+   expect(()=>collectFluidArrivalImpactSeeds(before,v,b,300)).toThrow();
+
    b.solid.fill(0);expect(collectFluidImpactSeeds(v,b)).toEqual([]);
+   v.volumeFraction[fluidCellIndex(sizeX,sizeY,0,0,0)]=NaN;
+   expect(collectFluidImpactSeeds(v,b)).toEqual([]);
    v.volumeFraction[fluidCellIndex(sizeX,sizeY,0,0,0)]=.95;
    expect(collectFluidImpactSeeds(v,b)[0]?.receiver).toBe("water");
    expect(()=>collectFluidImpactSeeds(v,b,257)).toThrow();

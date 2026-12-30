@@ -31,7 +31,8 @@ export function collectFluidImpactSeeds(volume: FluidVoxelVolume, boundary: Flui
     const speed = -(volume.velocity[i * 3 + 1] ?? 0);
     const foam = volume.foam[i] ?? 0;
     const solid = boundary.solid[below] === 1;
-    if (boundary.solid[i] !== 0 || !Number.isFinite(amount) || !Number.isFinite(speed) || !Number.isFinite(foam) || amount < .04 || speed < .35 || foam < .04 || (!solid && (volume.volumeFraction[below] ?? 0) < .7)) continue;
+    const receiverFill = volume.volumeFraction[below] ?? 0;
+    if (boundary.solid[i] !== 0 || !Number.isFinite(amount) || !Number.isFinite(speed) || !Number.isFinite(foam) || amount < .04 || speed < .35 || foam < .04 || (!solid && (!Number.isFinite(receiverFill) || receiverFill < .7 || receiverFill > 1))) continue;
     out.push({
       position: [(chunkKey.cx * sizeX + x + .5) * voxelSize, (chunkKey.cy * sizeY + y) * voxelSize, (chunkKey.cz * sizeZ + z + .5) * voxelSize],
       approachSpeed: Math.min(12, speed), foam, receiver: solid ? "solid" : "water",
@@ -77,7 +78,7 @@ export function packFluidImpactParticles(seeds: readonly FluidImpactSeed[], perS
   const packed = new Float32Array(seeds.length * perSeed * 8);
   for(let j=0;j<seeds.length*perSeed;j++){
     const seed=seeds[Math.floor(j/perSeed)]!;
-    if (seed.position.length!==3 || !seed.position.every(Number.isFinite) || !Number.isFinite(seed.approachSpeed) || seed.approachSpeed<0 || seed.approachSpeed>12) throw new TypeError("invalid-impact-seed");
+    if (seed.position.length!==3 || !seed.position.every(v=>Number.isFinite(Math.fround(v))) || !Number.isFinite(seed.approachSpeed) || seed.approachSpeed<0 || seed.approachSpeed>12) throw new TypeError("invalid-impact-seed");
     const a=j*2.3999632297, r=.04+.009*(j%perSeed);
     const [x,y,z]=seed.position;
     packed.set([x+Math.cos(a)*r,y+.2,z+Math.sin(a)*r,1.2,Math.cos(a)*(.6+seed.approachSpeed*.45),.8+seed.approachSpeed*.5,Math.sin(a)*(.6+seed.approachSpeed*.45),0],j*8);
@@ -88,6 +89,27 @@ export function packFluidImpactParticles(seeds: readonly FluidImpactSeed[], perS
 /** Pack the documented shader uniform layout; heights are separate world metres. */
 export function packFluidImpactConfig(count:number,width:number,depth:number,dt:number,cell:number,originX:number,originZ:number): ArrayBuffer {
   if (![count,width,depth].every(Number.isSafeInteger) || count<0 || count>8192 || width<1 || width>128 || depth<1 || depth>128 ||
-      ![dt,cell,originX,originZ].every(Number.isFinite)||dt<=0||dt>1/30||cell<=0) throw new RangeError("invalid-spray-config");
+      ![dt,cell,originX,originZ].every(v=>Number.isFinite(Math.fround(v)))||Math.fround(dt)<=0||dt>1/30||Math.fround(cell)<=0) throw new RangeError("invalid-spray-config");
   const buffer=new ArrayBuffer(32);new Uint32Array(buffer).set([count,width,depth]);new Float32Array(buffer).set([dt,cell,originX,originZ,0],3);return buffer;
+}
+
+/**
+ * Stricter contact emission: an eligible receiving water cell must show actual
+ * measured fill arrival over the supplied step interval. This excludes steady
+ * supported cells whose V1 velocity estimate remains downward.
+ */
+export function collectFluidArrivalImpactSeeds(previous: FluidVoxelVolume, volume: FluidVoxelVolume, boundary: FluidBoundaryField, limit=256): FluidImpactSeed[] {
+  if (!Number.isSafeInteger(limit)||limit<0||limit>256) throw new RangeError("invalid-impact-limit");
+  if (previous.material!==volume.material || previous.sizeX!==volume.sizeX || previous.sizeY!==volume.sizeY || previous.sizeZ!==volume.sizeZ ||
+    previous.voxelSize!==volume.voxelSize || previous.chunkKey.cx!==volume.chunkKey.cx || previous.chunkKey.cy!==volume.chunkKey.cy ||
+    previous.chunkKey.cz!==volume.chunkKey.cz || previous.chunkKey.fluidBodyId!==volume.chunkKey.fluidBodyId ||
+    previous.volumeFraction.length!==volume.volumeFraction.length) throw new RangeError("invalid-impact-previous");
+  return collectFluidImpactSeeds(volume,boundary,256).filter(seed=>{
+    const {chunkKey,sizeX,sizeY,sizeZ,voxelSize}=volume;
+    const x=Math.floor(seed.position[0]/voxelSize)-chunkKey.cx*sizeX;
+    const y=Math.round(seed.position[1]/voxelSize)-chunkKey.cy*sizeY;
+    const z=Math.floor(seed.position[2]/voxelSize)-chunkKey.cz*sizeZ;
+    const i=fluidCellIndex(sizeX,sizeY,x,y,z);
+    return (volume.volumeFraction[i]??0)-(previous.volumeFraction[i]??0)>.001;
+  }).slice(0,limit);
 }

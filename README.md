@@ -271,7 +271,9 @@ configuration are covered by executable release-boundary tests. See
 
 `collectFluidImpactSeeds` derives bounded visual spray seeds from V1 downward
 velocity, foam and a supported receiver (solid or near-full water). This
-occupancy/approach evidence is not a solved physical impulse. The
+occupancy/approach evidence is not a solved physical impulse. For emission,
+prefer `collectFluidArrivalImpactSeeds(previous, current, boundary)` to require
+measured fill increase and exclude stationary downward estimates. The
 `fluidImpactSprayWgsl` secondary kernel integrates visual, non-mass-bearing
 particles with gravity, lifetime, and a coarse heightfield contact. Hosts own
 buffer admission, dispatch, timing and readback. Keep substeps small; it is not
