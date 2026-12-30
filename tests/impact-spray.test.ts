@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import {createFluidSimulationChunkKey, createFluidBoundaryField, createFluidVoxelVolume, collectFluidImpactSeeds, collectFluidArrivalImpactSeeds, fluidCellIndex, packFluidImpactParticles, packFluidImpactConfig} from "../src/index.js";
+import {createFluidSimulationChunkKey, createFluidBoundaryField, createFluidVoxelVolume, collectFluidImpactSeeds, collectFluidArrivalImpactSeeds, collectTransportArrivalSeeds, fluidCellIndex, packFluidImpactParticles, packFluidImpactConfig} from "../src/index.js";
 describe("water impact evidence", () => {
  it("arrival selection applies the cap after rejecting stationary candidates",()=>{
    const chunkKey=createFluidSimulationChunkKey("crowded",0,0,0), sizeX=32,sizeY=2,sizeZ=16;
@@ -40,6 +40,10 @@ describe("water impact evidence", () => {
    expect(collectFluidImpactSeeds(v,b)).toEqual([{position:[.5,1,.5],approachSpeed:1,foam:expect.closeTo(.2),receiver:"solid"}]);
    expect(collectFluidImpactSeeds(v,b,0)).toEqual([]);
    expect(collectFluidArrivalImpactSeeds(v,v,b)).toEqual([]);
+   const received=new Float32Array(v.volumeFraction.length);expect(collectTransportArrivalSeeds(v,b,received,.1)).toEqual([]);
+   received[i]=.1;expect(collectTransportArrivalSeeds(v,b,received,.1)).toHaveLength(1);
+   received[i]=-1;expect(()=>collectTransportArrivalSeeds(v,b,received,.1)).toThrow();
+   expect(()=>collectTransportArrivalSeeds(v,b,new Float32Array(0),.1)).toThrow();
    const before={...v,volumeFraction:v.volumeFraction.slice()};
    before.volumeFraction[i]=.2;
    expect(collectFluidArrivalImpactSeeds(before,v,b)).toHaveLength(1);
