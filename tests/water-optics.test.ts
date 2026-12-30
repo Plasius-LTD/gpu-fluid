@@ -27,3 +27,18 @@ describe("occupancy path water optics",()=>{
   expect(estimateWaterOpticalPath(v,null,[0,0,0],[0,0,0])).toBe(0);
  });
 });
+
+it("stops at domain exit, supports short pre-entry allowance, rejects invalid boundary and fill",()=>{
+ const volume=createFluidVoxelVolume({...o,initialVolumeFraction:()=>1});
+ expect(estimateWaterOpticalPath(volume,null,[.5,3,.5],[.5,4,.5])).toBeCloseTo(3);
+ expect(estimateWaterOpticalPath(volume,null,[.5,3.05,.5],[.5,4,.5])).toBeCloseTo(3);
+ expect(estimateWaterOpticalPath(volume,null,[.5,4,.5],[.5,5,.5])).toBe(0);
+ expect(estimateWaterOpticalPath(volume,null,[.5,3,.5],[.5,4,.5],{maxPathMetres:.125})).toBeCloseTo(.125);
+ const boundary=createFluidBoundaryField({...o,chunkKey:createFluidSimulationChunkKey("other",0,0,0)});
+ expect(()=>estimateWaterOpticalPath(volume,boundary,[.5,3,.5],[.5,4,.5])).toThrow("invalid-water-path-boundary");
+ const notWater=createFluidVoxelVolume({...o,material:"lava"});
+ expect(estimateWaterOpticalPath(notWater,null,[.5,3,.5],[.5,4,.5])).toBe(0);
+ volume.volumeFraction.fill(NaN);
+ expect(()=>estimateWaterOpticalPath(volume,null,[.5,3,.5],[.5,4,.5])).toThrow("invalid-water-fill");
+ expect(()=>packWaterOpticalPathConfig({...volume,volumeFraction:new Float32Array(1)},12,[.5,4,.5])).toThrow();
+});

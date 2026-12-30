@@ -15,3 +15,8 @@ describe("impact-driven visual ripple",()=>{
   expect(()=>evaluateImpactRippleNormal(n,p,{center:[1e300,0],slope:.1},1)).toThrow();
  });
 });
+
+it("rejects excessive seeds before evaluating weighted center",()=>{
+ const s={position:[0,0,0] as const,approachSpeed:2,foam:.8,receiver:"water" as const};
+ expect(()=>createWaterImpactRipple(Array.from({length:257},()=>s))).toThrow("invalid-ripple-seeds");
+});

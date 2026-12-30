@@ -16,3 +16,8 @@ describe("dense GPU visual spray contracts",()=>{
   expect(()=>packDenseSpriteConfig(50000,4096,[1,0,0],[1,0,0])).toThrow();
  });
 });
+
+it("rejects excessive seed count before packing",()=>{
+ const s={position:[1,2,3] as const,approachSpeed:2,foam:.5,receiver:"water" as const};
+ expect(()=>packDenseImpactSeeds(Array.from({length:257},()=>s))).toThrow("invalid-dense-spray-seeds");
+});
