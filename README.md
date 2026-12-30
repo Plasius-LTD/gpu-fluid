@@ -321,3 +321,20 @@ speed a visual proxy, not a solved velocity. Keep source injection, transport,
 mesh, packing, rendering and particle readback performance measurements
 separate. No direct GPU-to-native-raster mesh adoption is claimed: current
 consumer uses bounded readback and host repacking.
+
+### Occupancy optics and dense secondary spray
+
+`estimateWaterOpticalPath` and `waterOpticalPathWgsl` estimate a bounded
+straight path through the current water volume; `waterBeerLambertTransmission`
+returns linear RGB transmission for an explicit per-metre absorption profile.
+The optical path includes partial fill and stops at dry/solid exit. It is not
+refraction or scattering, nor a replacement for a conserved volume solver.
+
+`packDenseImpactSeeds`, `packDenseSprayConfig`, `denseImpactSprayWgsl`,
+`packDenseSpriteConfig` and `denseImpactSpritesWgsl` support up to 100,000 GPU
+visual slots with a separately bounded compact soft-sprite output. The input
+must come from measured transport/contact arrivals, not a decorative emitter.
+Visual mist and drops do not add water mass. Coarse heightfield contacts,
+lifetimes, spawn limits, and sprite caps are explicit. `createWaterImpactRipple`
+and `evaluateImpactRippleNormal` provide bounded visual normal variation
+from those same measured arrivals, not a solved fluid wave.
