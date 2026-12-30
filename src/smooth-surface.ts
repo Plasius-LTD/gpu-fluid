@@ -21,10 +21,11 @@ function surfaceBounds(volume:FluidVoxelVolume,options:SmoothFluidSurfaceOptions
  const min=options.cellBounds?.min??[-1,Math.max(-1,(options.minimumYCell??0)-1),-1];
  const max=options.cellBounds?.max??[sx,sy,sz];
  const dims=[sx,sy,sz];
+ if(dims.some(v=>!Number.isInteger(v)||v<2||v>128))throw new RangeError("invalid-surface-options");
  if(min.length!==3||max.length!==3||dims.some((d,i)=>!Number.isInteger(min[i])||!Number.isInteger(max[i])||min[i]!< -1||max[i]!>d||min[i]!>=max[i]!))throw new RangeError("invalid-surface-cell-bounds");
  const origin=options.originMetres??[chunkKey.cx*sx*s,chunkKey.cy*sy*s,chunkKey.cz*sz*s];
  if(origin.length!==3||!origin.every(v=>Number.isFinite(Math.fround(v))))throw new RangeError("invalid-surface-origin");
- return {min,max,origin};
+ return {min,max,origin:origin.map(Math.fround)};
 }
 /** Dispatch exactly one owned brick range; adjacent ranges share the same
  * padded scalar samples and must not overlap owned cells. */
@@ -46,17 +47,20 @@ interface Point {p:Vec3;n:Vec3}
  * a solid sample. Mesh is bounded, explicit overflow instead of truncation.
  */
 export function extractSmoothFluidSurface(volume: FluidVoxelVolume,boundary: FluidBoundaryField|null,options:SmoothFluidSurfaceOptions={}):SmoothFluidSurface {
- const {sizeX:sx,sizeY:sy,sizeZ:sz,voxelSize:s,chunkKey}=volume;
- const threshold=options.threshold??.2, passes=options.smoothingPasses??1, max=options.maxVertices??180000,minY=options.minimumYCell??0;
+ const {sizeX:sx,sizeY:sy,sizeZ:sz,voxelSize,chunkKey}=volume;
+ const s=Math.fround(voxelSize),threshold=Math.fround(options.threshold??.2), passes=options.smoothingPasses??1, max=options.maxVertices??180000,minY=options.minimumYCell??0;
  const count=sx*sy*sz;
  if([sx,sy,sz].some(v=>!Number.isInteger(v)||v<2||v>128)||volume.volumeFraction.length!==count||
    !Number.isFinite(s)||s<=0||!Number.isFinite(threshold)||threshold<=0||threshold>=1||![0,1,2].includes(passes)||
    !Number.isSafeInteger(max)||max<3||max>600000||!Number.isInteger(minY)||minY<0||minY>=sy)throw new RangeError("invalid-surface-options");
- if(boundary&&(boundary.sizeX!==sx||boundary.sizeY!==sy||boundary.sizeZ!==sz||boundary.voxelSize!==s||boundary.solid.length!==count||
+ if(boundary&&(boundary.sizeX!==sx||boundary.sizeY!==sy||boundary.sizeZ!==sz||boundary.voxelSize!==voxelSize||boundary.solid.length!==count||
    boundary.chunkKey.fluidBodyId!==chunkKey.fluidBodyId||boundary.chunkKey.cx!==chunkKey.cx||boundary.chunkKey.cy!==chunkKey.cy||boundary.chunkKey.cz!==chunkKey.cz))throw new RangeError("invalid-surface-boundary");
  const index=(x:number,y:number,z:number)=>x+sx*(y+sy*z);
  const valid=(x:number,y:number,z:number)=>x>=0&&y>=0&&z>=0&&x<sx&&y<sy&&z<sz;
- const isSolid=(x:number,y:number,z:number)=>valid(x,y,z)&&boundary?.solid[index(x,y,z)]===1;
+ // Extend the nearest boundary classification for exterior ghost endpoints.
+ // The scalar outside remains empty; clipping cannot wrap around the edge of
+ // a solid plane just because one tetra endpoint is outside this sample grid.
+ const isSolid=(x:number,y:number,z:number)=>boundary?.solid[index(Math.min(sx-1,Math.max(0,x)),Math.min(sy-1,Math.max(0,y)),Math.min(sz-1,Math.max(0,z)))]===1;
  let field=new Float32Array(count);
  for(let i=0;i<count;i++){const f=volume.volumeFraction[i]!;if(!Number.isFinite(f)||f<0||f>1||((boundary?.solid[i]??0)!==0&&(boundary?.solid[i]??0)!==1))throw new TypeError("invalid-surface-input");field[i]=boundary?.solid[i]===1?0:f;}
  const sample=(x:number,y:number,z:number)=>valid(x,y,z)?field[index(x,y,z)]!:0;
@@ -107,7 +111,7 @@ export function extractSmoothFluidSurface(volume: FluidVoxelVolume,boundary: Flu
 
 /** Pack shared GPU smoothing / isosurface parameters, matching the WGSL ABI. */
 export function packSmoothFluidSurfaceConfig(volume:FluidVoxelVolume,options:SmoothFluidSurfaceOptions={}):ArrayBuffer {
- const {sizeX,sizeY,sizeZ,voxelSize}=volume,threshold=options.threshold??.2,max=options.maxVertices??180000,minY=options.minimumYCell??0;
+ const {sizeX,sizeY,sizeZ,voxelSize}=volume,threshold=Math.fround(options.threshold??.2),max=options.maxVertices??180000,minY=options.minimumYCell??0;
  if([sizeX,sizeY,sizeZ].some(v=>!Number.isInteger(v)||v<2||v>128)||!Number.isFinite(Math.fround(voxelSize))||Math.fround(voxelSize)<=0||
    !Number.isFinite(threshold)||threshold<=0||threshold>=1||!Number.isSafeInteger(max)||max<3||max>600000||!Number.isInteger(minY)||minY<0||minY>=sizeY)throw new RangeError("invalid-surface-options");
  const {min,max:upper,origin}=surfaceBounds(volume,options);
@@ -122,7 +126,7 @@ struct Config { sx:u32,sy:u32,sz:u32,max:u32,minY:u32,threshold:f32,cell:f32,pad
 @group(0) @binding(2) var<uniform> c:Config;
 fn valid(p:vec3i)->bool{return all(p>=vec3i(0))&&all(p<vec3i(i32(c.sx),i32(c.sy),i32(c.sz)));}
 fn idx(p:vec3i)->u32{return u32(p.x)+c.sx*(u32(p.y)+c.sy*u32(p.z));}
-fn rock(p:vec3i)->bool{if(!valid(p)){return false;}return solid[idx(p)]!=0u;}
+fn rock(p:vec3i)->bool{let q=clamp(p,vec3i(0),vec3i(i32(c.sx)-1,i32(c.sy)-1,i32(c.sz)-1));return solid[idx(q)]!=0u;}
 fn fieldAt(p:vec3i)->f32{if(!valid(p)||rock(p)){return 0.;}return field[idx(p)];}
 `;
 /** One visual-only smoothing pass, ping-pong distinct input/output. */

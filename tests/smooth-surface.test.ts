@@ -6,6 +6,10 @@ describe("continuous voxel fill mesh",()=>{
   const v=createFluidVoxelVolume({...opts,initialVolumeFraction:(x,y,z)=>x===3&&y===3&&z===3?.2:(x>=4&&y>=2&&y<6&&z>=2&&z<6?1:0)});
   const b=createFluidBoundaryField({...opts,solid:(x,y,z)=>x===5&&y>=2&&y<6&&z>=2&&z<6});
   expect(extractSmoothFluidSurface(v,b,{threshold:.2,smoothingPasses:0,originMetres:[10,0,0]}).triangles).toBeGreaterThan(0);
+  const planar=createFluidVoxelVolume({...opts,initialVolumeFraction:(x)=>x<4?1:0});
+  const wall=createFluidBoundaryField({...opts,solid:(x)=>x>=4});
+  const clipped=extractSmoothFluidSurface(planar,wall,{threshold:.15,smoothingPasses:2});
+  for(let i=0;i<clipped.positions.length;i+=3)expect(clipped.positions[i]).toBeLessThanOrEqual(1.000001);
   const single=createFluidVoxelVolume({...opts,initialVolumeFraction:(x,y,z)=>x===3&&y===3&&z===3?.25:0});
   expect(extractSmoothFluidSurface(single,null,{threshold:.25,smoothingPasses:0}).triangles).toBe(0);
   expect(()=>extractSmoothFluidSurface(single,null,{originMetres:[Infinity,0,0]})).toThrow();
@@ -28,6 +32,11 @@ describe("continuous voxel fill mesh",()=>{
   expect(Array.from(new Uint32Array(b).slice(0,5))).toEqual([8,8,8,120,0]);
   expect(new Float32Array(b)[5]).toBe(.25);
   expect(()=>packSmoothFluidSurfaceConfig(v,{threshold:2})).toThrow();
+  expect(()=>packSmoothFluidSurfaceConfig(v,{threshold:1e-100})).toThrow();
+  expect(()=>packSmoothFluidSurfaceConfig(v,{threshold:.99999999})).toThrow();
+  expect(()=>extractSmoothFluidSurface(v,null,{threshold:1e-100})).toThrow();
+  expect(()=>extractSmoothFluidSurface({...v,voxelSize:1e-100},null)).toThrow();
+  expect(()=>getSmoothFluidSurfaceDispatch({...v,sizeX:129})).toThrow();
  });
  it("smooths measured fill into finite deterministic triangles and does not mutate input",()=>{
   const v=createFluidVoxelVolume({...opts,initialVolumeFraction:(x,y,z)=>x>=2&&x<=5&&y>=2&&y<=5&&z>=2&&z<=5?1:0});

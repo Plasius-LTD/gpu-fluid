@@ -294,7 +294,7 @@ from the actual 3D fraction field, including descending and side surfaces.
 Optional one/two visual box smoothing passes and interpolated scalar-gradient
 normals produce a continuous silhouette without changing authoritative fluid
 fractions. Solid sample centers remain empty; crossings toward solids are
-clamped to the halfway plane. It is not exact collision geometry and does not
+clamped to the halfway plane; nearest solid boundary classification extends through exterior ghost samples for clipping (outside scalar still zero). It is not exact collision geometry and does not
 assert that isosurface enclosed volume equals the original cell-fill integral.
 
 For actual WebGPU compute meshing, pack options with
