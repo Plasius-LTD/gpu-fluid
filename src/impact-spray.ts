@@ -24,17 +24,17 @@ function collectImpactSeeds(volume: FluidVoxelVolume, boundary: FluidBoundaryFie
     boundary.chunkKey.cx !== chunkKey.cx || boundary.chunkKey.cy !== chunkKey.cy || boundary.chunkKey.cz !== chunkKey.cz ||
     boundary.chunkKey.fluidBodyId !== chunkKey.fluidBodyId) throw new RangeError("invalid-impact-boundary");
   const cells = sizeX * sizeY * sizeZ;
-  if (volume.volumeFraction.length !== cells || volume.velocity.length !== cells * 3 || volume.foam.length !== cells ||
+  if ([sizeX,sizeY,sizeZ].some(v=>!Number.isInteger(v)||v<1||v>128) || volume.volumeFraction.length !== cells || volume.velocity.length !== cells * 3 || volume.foam.length !== cells ||
     boundary.solid.length !== cells || !Number.isFinite(voxelSize) || voxelSize <= 0) throw new RangeError("invalid-impact-volume");
   const out: FluidImpactSeed[] = [];
   for (let z = 0; z < sizeZ && out.length < limit; z++) for (let y = 1; y < sizeY && out.length < limit; y++) for(let x = 0; x < sizeX && out.length < limit; x++) {
     const i = fluidCellIndex(sizeX, sizeY, x, y, z);
     const below = fluidCellIndex(sizeX, sizeY, x, y - 1, z);
-    const amount = volume.volumeFraction[i] ?? 0;
-    const speed = -(volume.velocity[i * 3 + 1] ?? 0);
-    const foam = volume.foam[i] ?? 0;
+    const amount = volume.volumeFraction[i]!;
+    const speed = -(volume.velocity[i * 3 + 1]!);
+    const foam = volume.foam[i]!;
     const solid = boundary.solid[below] === 1;
-    const receiverFill = volume.volumeFraction[below] ?? 0;
+    const receiverFill = volume.volumeFraction[below]!;
     if(previous) {
       const before=previous.volumeFraction[i];
       if(before===undefined || !Number.isFinite(before) || before<0 || before>1 || amount-before<=.001) continue;
