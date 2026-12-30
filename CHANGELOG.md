@@ -6,6 +6,8 @@ The format is based on Keep a Changelog and this project adheres to SemVer.
 
 ## [Unreleased]
 
+- Add deterministic disjoint-pair voxel volume transport CPU/WGSL and occupancy-driven secondary GPU spray primitives (#49).
+
 ## [0.1.15] - 2026-12-02
 
 - Patch the compatible development process-launcher lock entry and retain installed argument-parser/child-process regressions (#46).
