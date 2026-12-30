@@ -4,3 +4,7 @@ export * from "./representation.js";
 export * from "./render-adapter.js";
 export * from "./solver.js";
 export * from "./worker.js";
+
+export * from "./impact-spray.js";
+
+export * from "./volume-transport.js";

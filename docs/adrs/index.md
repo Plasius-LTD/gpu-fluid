@@ -12,3 +12,5 @@
   Solver
 - [ADR-0007: Hosted OIDC Package Publication](./adr-0007-hosted-oidc-package-publication.md)
 - [ADR Template](./adr-template.md)
+
+- [ADR-0008: Conservative sweep and impact spray](./adr-0008-conservative-sweep-and-impact-spray.md)

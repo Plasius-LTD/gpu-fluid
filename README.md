@@ -266,3 +266,21 @@ Publication uses the owning repository main `cd.yml` and protected production
 environment with GitHub OIDC. The pinned client, final main check and isolated npm
 configuration are covered by executable release-boundary tests. See
 [the release design](docs/design/tokenless-release-guards.md) (Task #46).
+
+### Waterfall validation primitives
+
+`collectFluidImpactSeeds` derives bounded visual spray seeds from V1 downward
+velocity, foam and a supported receiver (solid or near-full water). This
+occupancy/approach evidence is not a solved physical impulse. The
+`fluidImpactSprayWgsl` secondary kernel integrates visual, non-mass-bearing
+particles with gravity, lifetime, and a coarse heightfield contact. Hosts own
+buffer admission, dispatch, timing and readback. Keep substeps small; it is not
+a continuous swept-volume or exact voxel collision solver.
+
+`stepFluidTransportSweep` and `fluidTransportSweepWgsl` provide an independent
+conservative disjoint-pair relaxation primitive. Schedule both checkerboard
+parities and desired spatial axes in ordered dispatches. Vertical sweeps fill
+available cells below, lateral sweeps equalize paired fill. Solid pairs are
+excluded. The source-free reference preserves total fill to floating-point
+roundoff. This is actual volume transfer, but is **not** a full pressure,
+free-surface velocity or Navier–Stokes solution and does not replace V1.
