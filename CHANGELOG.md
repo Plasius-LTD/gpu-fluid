@@ -6,6 +6,8 @@ The format is based on Keep a Changelog and this project adheres to SemVer.
 
 ## [Unreleased]
 
+- Add bounded CPU/GPU smooth fluid isosurface reconstruction, explicit GPU source/arrival ledger and owned surface tile ranges (#51).
+
 - Add deterministic disjoint-pair voxel volume transport CPU/WGSL and occupancy-driven secondary GPU spray primitives (#49).
 
 ## [0.1.15] - 2026-12-02

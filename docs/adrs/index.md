@@ -14,3 +14,5 @@
 - [ADR Template](./adr-template.md)
 
 - [ADR-0008: Conservative sweep and impact spray](./adr-0008-conservative-sweep-and-impact-spray.md)
+
+- [ADR-0009: Fine smooth fluid surface ownership](./adr-0009-smooth-fluid-surface-ownership.md)

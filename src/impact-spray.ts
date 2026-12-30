@@ -113,3 +113,18 @@ export function collectFluidArrivalImpactSeeds(previous: FluidVoxelVolume, volum
     previous.volumeFraction.length!==volume.volumeFraction.length) throw new RangeError("invalid-impact-previous");
   return collectImpactSeeds(volume,boundary,limit,previous);
 }
+
+/** Secondary spray from actual downward fill received in ordered GPU sweeps.
+ * Converts the transferred fill per observation interval into a visual flux
+ * speed proxy, not an independently solved velocity or pressure.
+ */
+export function collectTransportArrivalSeeds(volume:FluidVoxelVolume,boundary:FluidBoundaryField,arrival:Float32Array,dt:number,limit=256):FluidImpactSeed[]{
+  if(arrival.length!==volume.volumeFraction.length||!Number.isFinite(dt)||dt<=0||dt>1)throw new RangeError("invalid-arrival-ledger");
+  const proxy={...volume,velocity:new Float32Array(volume.velocity.length),foam:new Float32Array(volume.foam.length)};
+  for(let i=0;i<arrival.length;i++){
+    const transferred=arrival[i]!;
+    if(!Number.isFinite(transferred)||transferred<0)throw new RangeError("invalid-arrival-ledger");
+    if(transferred>.002){proxy.velocity[i*3+1]=-Math.min(12,transferred*volume.voxelSize/dt);proxy.foam[i]=Math.min(1,transferred*4);}
+  }
+  return collectFluidImpactSeeds(proxy,boundary,limit);
+}

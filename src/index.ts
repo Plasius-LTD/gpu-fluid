@@ -8,3 +8,5 @@ export * from "./worker.js";
 export * from "./impact-spray.js";
 
 export * from "./volume-transport.js";
+
+export * from "./smooth-surface.js";

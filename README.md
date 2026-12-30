@@ -286,3 +286,38 @@ available cells below, lateral sweeps equalize paired fill. Solid pairs are
 excluded. The source-free reference preserves total fill to floating-point
 roundoff. This is actual volume transfer, but is **not** a full pressure,
 free-surface velocity or Navier–Stokes solution and does not replace V1.
+
+### Smooth, fine water surfaces
+
+`extractSmoothFluidSurface` reconstructs a continuous 3D visual isosurface
+from the actual 3D fraction field, including descending and side surfaces.
+Optional one/two visual box smoothing passes and interpolated scalar-gradient
+normals produce a continuous silhouette without changing authoritative fluid
+fractions. Solid sample centers remain empty; crossings toward solids are
+clamped to the halfway plane. It is not exact collision geometry and does not
+assert that isosurface enclosed volume equals the original cell-fill integral.
+
+For actual WebGPU compute meshing, pack options with
+`packSmoothFluidSurfaceConfig`, run `fluidSmoothFieldWgsl` as distinct ping-pong
+passes, then `fluidIsoSurfaceWgsl` on the smoothed field. Use
+`getSmoothFluidSurfaceDispatch` for bounds-aware dispatch. Each output vertex
+has two vec4s (position, normal). Clear the 8-byte atomic attempt/overflow
+counter before dispatch; read overflow first and reject truncated output.
+GPU append order is not game-state authority. For empty geometry accept count
+zero; never allocate or read beyond the capacity. For two-pass smoothing use
+consistent padded scalar samples across tile ownership; adjacent ranges use
+exclusive max cube-base indices and the same field/origin, retaining unchanged
+tile buffers. Across chunk boundaries the caller needs a shared halo at least
+four samples deep for two passes plus gradient/interpolation. This primitive
+does not fetch other chunks or reconcile authoritative edits.
+
+`fluidTransportSourceWgsl` adds fill in an explicit bounded cell box. Match its
+CPU reference `applyFluidTransportSource` and inspect source-free mass after
+ordered sweeps. `fluidTransportArrivalSweepWgsl` records transferred downward
+fill into the actual receiving cells; clear the arrival ledger before each
+observation interval. `collectTransportArrivalSeeds` derives visual spray from
+this ledger at supported receivers and explicitly labels flux-derived approach
+speed a visual proxy, not a solved velocity. Keep source injection, transport,
+mesh, packing, rendering and particle readback performance measurements
+separate. No direct GPU-to-native-raster mesh adoption is claimed: current
+consumer uses bounded readback and host repacking.
