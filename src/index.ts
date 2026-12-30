@@ -10,3 +10,9 @@ export * from "./impact-spray.js";
 export * from "./volume-transport.js";
 
 export * from "./smooth-surface.js";
+
+export * from "./water-optics.js";
+
+export * from "./dense-impact-spray.js";
+
+export * from "./impact-ripple.js";
