@@ -10,5 +10,8 @@ describe("impact-driven visual ripple",()=>{
   expect(q).not.toEqual(n);expect(Math.hypot(...q)).toBeCloseTo(1);
   expect(()=>evaluateImpactRippleNormal(n,p,r,-1)).toThrow();
   expect(()=>createWaterImpactRipple([{position:[0,0,0],approachSpeed:100,foam:.8,receiver:"water"}])).toThrow();
+  expect(()=>createWaterImpactRipple([{position:[1e300,0,0],approachSpeed:2,foam:.8,receiver:"water"}])).toThrow();
+  expect(()=>createWaterImpactRipple([{position:[1,0] as unknown as readonly [number,number,number],approachSpeed:2,foam:.8,receiver:"water"}])).toThrow();
+  expect(()=>evaluateImpactRippleNormal(n,p,{center:[1e300,0],slope:.1},1)).toThrow();
  });
 });

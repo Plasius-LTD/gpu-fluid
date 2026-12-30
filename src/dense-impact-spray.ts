@@ -24,11 +24,13 @@ export function packDenseSpriteConfig(count:number,maxSprites:number,right:V3,up
 }
 /** 3 vec4 per particle; p.w remaining life, v.w type (droplet0, mist1),
  * params.x initial life, params.y radius. Host clears counters per observation.
+ * Four u32 counters: attempted dead-slot reservations (including cap and
+ * heightfield rejection), contact events, settled droplets, actual living slots.
  */
 export const denseImpactSprayWgsl=/* wgsl */`
 struct Particle{p:vec4f,v:vec4f,params:vec4f}
 struct Config{limits:vec4u,step:vec4f,grid:vec4u}
-struct Counters{spawned:atomic<u32>,contacts:atomic<u32>,settled:atomic<u32>,living:atomic<u32>}
+struct Counters{attempted:atomic<u32>,contacts:atomic<u32>,settled:atomic<u32>,living:atomic<u32>}
 @group(0) @binding(0) var<storage,read_write> particles:array<Particle>;
 @group(0) @binding(1) var<storage,read> seeds:array<vec4f>;
 @group(0) @binding(2) var<storage,read> heights:array<f32>;
@@ -37,7 +39,7 @@ struct Counters{spawned:atomic<u32>,contacts:atomic<u32>,settled:atomic<u32>,liv
 fn hash(x:u32)->f32{var z=x;z=(z^(z>>16u))*2246822519u;z=(z^(z>>13u))*3266489917u;return f32(z^(z>>16u))/4294967295.;}
 @compute @workgroup_size(64) fn spawn(@builtin(global_invocation_id) id:vec3u){
  let i=id.x;if(i>=c.limits.x||c.limits.y==0u||c.limits.z==0u||particles[i].p.w>0.){return;}
- let rank=atomicAdd(&counters.spawned,1u);if(rank>=c.limits.z){return;}
+ let rank=atomicAdd(&counters.attempted,1u);if(rank>=c.limits.z){return;}
  let k=i+c.limits.w*673u;let s=seeds[i%c.limits.y];let a=hash(k)*6.2831853;let r=hash(k+1u)*.22;
  let mist=select(0.,1.,hash(k+2u)<.58);let life=mix(.45+hash(k+3u)*.95,1.15+hash(k+3u)*1.25,mist);
  let speed=max(.25,s.w);let lift=mix(.8+speed*.55,.65+speed*.22,mist);let spread=mix(.35+speed*.55,.23+speed*.28,mist);

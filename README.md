@@ -331,10 +331,12 @@ The optical path includes partial fill and stops at dry/solid exit. It is not
 refraction or scattering, nor a replacement for a conserved volume solver.
 
 `packDenseImpactSeeds`, `packDenseSprayConfig`, `denseImpactSprayWgsl`,
-`packDenseSpriteConfig` and `denseImpactSpritesWgsl` support up to 100,000 GPU
+`packDenseSpriteConfig` and `denseImpactSpriteWgsl` support up to 100,000 GPU
 visual slots with a separately bounded compact soft-sprite output. The input
 must come from measured transport/contact arrivals, not a decorative emitter.
 Visual mist and drops do not add water mass. Coarse heightfield contacts,
-lifetimes, spawn limits, and sprite caps are explicit. `createWaterImpactRipple`
+lifetimes, spawn limits, and sprite caps are explicit. The four GPU counters
+are attempted dead-slot reservations (not successful spawns), contact events,
+settled droplets, and actual living slots. `createWaterImpactRipple`
 and `evaluateImpactRippleNormal` provide bounded visual normal variation
 from those same measured arrivals, not a solved fluid wave.
