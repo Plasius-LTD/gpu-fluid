@@ -6,6 +6,8 @@ The format is based on Keep a Changelog and this project adheres to SemVer.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-30
+
 - Add occupancy-derived straight water optical paths and Beer–Lambert transmission, dense GPU impact spray/mist sprite compaction, and visual impact ripple normals (#53, #54).
 
 - Add bounded CPU/GPU smooth fluid isosurface reconstruction, explicit GPU source/arrival ledger and owned surface tile ranges (#51).
@@ -218,7 +220,8 @@ The format is based on Keep a Changelog and this project adheres to SemVer.
 [0.1.11]: https://github.com/Plasius-LTD/gpu-fluid/releases/tag/v0.1.11
 [0.1.12]: https://github.com/Plasius-LTD/gpu-fluid/releases/tag/v0.1.12
 
-[Unreleased]: https://github.com/Plasius-LTD/gpu-fluid/compare/v0.1.15...HEAD
+[Unreleased]: https://github.com/Plasius-LTD/gpu-fluid/compare/v0.2.0...HEAD
 [0.1.13]: https://github.com/Plasius-LTD/gpu-fluid/releases/tag/v0.1.13
 [0.1.14]: https://github.com/Plasius-LTD/gpu-fluid/releases/tag/v0.1.14
 [0.1.15]: https://github.com/Plasius-LTD/gpu-fluid/releases/tag/v0.1.15
+[0.2.0]: https://github.com/Plasius-LTD/gpu-fluid/releases/tag/v0.2.0
