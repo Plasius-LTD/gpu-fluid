@@ -1,6 +1,19 @@
 import { describe, it, expect } from "vitest";
 import {createFluidSimulationChunkKey, createFluidBoundaryField, createFluidVoxelVolume, collectFluidImpactSeeds, collectFluidArrivalImpactSeeds, fluidCellIndex, packFluidImpactParticles, packFluidImpactConfig} from "../src/index.js";
 describe("water impact evidence", () => {
+ it("arrival selection applies the cap after rejecting stationary candidates",()=>{
+   const chunkKey=createFluidSimulationChunkKey("crowded",0,0,0), sizeX=32,sizeY=2,sizeZ=16;
+   const v=createFluidVoxelVolume({chunkKey,sizeX,sizeY,sizeZ,initialVolumeFraction:0});
+   const b=createFluidBoundaryField({chunkKey,sizeX,sizeY,sizeZ,solid:(_x,y)=>y===0});
+   for(let z=0;z<sizeZ;z++) for(let x=0;x<sizeX;x++){
+     const i=fluidCellIndex(sizeX,sizeY,x,1,z);
+     v.volumeFraction[i]=.4;v.velocity[i*3+1]=-1;v.foam[i]=.2;
+   }
+   const old={...v,volumeFraction:v.volumeFraction.slice()};
+   const target=fluidCellIndex(sizeX,sizeY,31,1,15);old.volumeFraction[target]=.2;
+   expect(collectFluidArrivalImpactSeeds(old,v,b,1)).toEqual([{position:[31.5,1,15.5],approachSpeed:1,foam:expect.closeTo(.2),receiver:"solid"}]);
+   old.volumeFraction[target]=NaN;expect(collectFluidArrivalImpactSeeds(old,v,b,1)).toEqual([]);
+ });
  it("packs bounded deterministic particles and checked uniform bytes",()=>{
    const seed={position:[0,1,2] as const,approachSpeed:1,foam:.2,receiver:"water" as const};
    const p=packFluidImpactParticles([seed],4);
