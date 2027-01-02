@@ -174,3 +174,24 @@ it("preserves subnormal and full fraction bits through multiple distinct wet-cel
   expect([...bits]).toEqual([0x3f800000,0,0,0,1,0]);
   expect(result.volumeFractionDelta).toBe(0);
 });
+
+it("takes independent ownership of a Buffer-backed initial boundary mask",()=>{
+  const {boundary}=setup();
+  const callerMask=Buffer.from([0,1,0,0,0,0]);
+  const editor=createFluidBoundaryEditorV1({...boundary,solid:callerMask},0);
+  callerMask[1]=0;
+  expect(editor.getSnapshot().boundary.solid).toEqual(new Uint8Array([0,1,0,0,0,0]));
+});
+it("returned masks from a Buffer-backed boundary cannot mutate editor or caller occupancy",()=>{
+  const {boundary,volume}=setup();
+  const callerMask=Buffer.from([0,1,0,0,0,0]);
+  const editor=createFluidBoundaryEditorV1({...boundary,solid:callerMask},0);
+  const escaped=editor.getSnapshot().boundary.solid;
+  escaped[0]=1;
+  expect([...editor.getSnapshot().boundary.solid]).toEqual([0,1,0,0,0,0]);
+  expect([...callerMask]).toEqual([0,1,0,0,0,0]);
+  const result=editor.apply(delta(0,[{index:1,expectedSolid:1,resultingSolid:0}]),{revision:0,volume});
+  result.snapshot.boundary.solid[0]=1;
+  expect([...editor.getSnapshot().boundary.solid]).toEqual([0,0,0,0,0,0]);
+  expect([...callerMask]).toEqual([0,1,0,0,0,0]);
+});

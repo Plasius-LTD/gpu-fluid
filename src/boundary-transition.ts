@@ -106,7 +106,7 @@ function gridCopy(g:FluidGridV1):FluidGridV1 {
   return {chunkKey:{fluidBodyId,cx,cy,cz},sizeX:g.sizeX,sizeY:g.sizeY,sizeZ:g.sizeZ,voxelSize:g.voxelSize};
 }
 function copyBoundary(b:FluidBoundaryField):FluidBoundaryField {
-  return {schemaVersion:1,owner:"fluid",...gridCopy(b),solid:b.solid.slice(),openBoundaryMask:b.openBoundaryMask};
+  return {schemaVersion:1,owner:"fluid",...gridCopy(b),solid:new Uint8Array(b.solid),openBoundaryMask:b.openBoundaryMask};
 }
 function copyVolume(v:FluidVoxelVolume):FluidVoxelVolume {
   return {schemaVersion:1,owner:"fluid",...gridCopy(v),material:v.material,
