@@ -1,6 +1,6 @@
 {
   "name": "@plasius/gpu-fluid",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Continuity-aware fluid simulation and rendering contracts for Plasius WebGPU stacks.",
   "type": "module",
   "sideEffects": false,
