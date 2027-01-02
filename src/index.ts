@@ -18,3 +18,5 @@ export * from "./dense-impact-spray.js";
 export * from "./impact-ripple.js";
 
 export * from "./boundary-transition.js";
+
+export * from "./phase-settlement.js";

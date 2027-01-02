@@ -6,6 +6,8 @@ The format is based on Keep a Changelog and this project adheres to SemVer.
 
 ## [Unreleased]
 
+- Prepare exact revisioned integer liquid/solid-phase conversion and closed-grid conservative transport reconciliation; retain fractional phase and enforce native fluid index mapping (#60).
+
 - Admit revisioned authoritative aggregate fluid collision-boundary edits with exact wet-cell relocation, dirty-region evidence and fail-closed placement/replay (#57).
 
 ## [0.2.0] - 2026-12-30

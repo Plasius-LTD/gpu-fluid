@@ -20,3 +20,5 @@
 - [ADR-0010: Water depth and dense impact visuals](./adr-0010-water-depth-and-dense-impact-visuals.md)
 
 - [ADR-0011: Revisioned fluid boundary edits](./adr-0011-revisioned-fluid-boundary-transitions.md)
+
+- [ADR-0012: Finite phase settlement](./adr-0012-finite-phase-settlement.md)
