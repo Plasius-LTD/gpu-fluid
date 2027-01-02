@@ -6,6 +6,8 @@ The format is based on Keep a Changelog and this project adheres to SemVer.
 
 ## [Unreleased]
 
+- Admit revisioned authoritative aggregate fluid collision-boundary edits with exact wet-cell relocation, dirty-region evidence and fail-closed placement/replay (#57).
+
 ## [0.2.0] - 2026-12-30
 
 - Add occupancy-derived straight water optical paths and Beer–Lambert transmission, dense GPU impact spray/mist sprite compaction, and visual impact ripple normals (#53, #54).

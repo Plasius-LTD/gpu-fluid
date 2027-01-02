@@ -340,3 +340,62 @@ are attempted dead-slot reservations (not successful spawns), contact events,
 settled droplets, and actual living slots. `createWaterImpactRipple`
 and `evaluateImpactRippleNormal` provide bounded visual normal variation
 from those same measured arrivals, not a solved fluid wave.
+
+
+### Authoritative collision boundary transactions
+
+`createFluidBoundaryEditorV1(boundary, revision)` admits small, ordered
+**already-projected aggregate solid-occupancy** changes into an exact existing
+fluid grid. The host must authorize the edit, verify immutable PVOX collision
+and world placement state, project the union of actual collision occupancy
+(including overlapping placements and terrain) and supply expected/new cell
+bits. A shell-only or visual LOD mesh is not valid authoritative collision.
+The editor does not load or authorize PVOX assets and cannot verify a host's
+projection. Its revision is the chunk's aggregate collision revision, not a
+placement's individual journal revision.
+
+```ts
+const editor = createFluidBoundaryEditorV1(boundary, 0);
+const staged = editor.apply({
+  schemaVersion: 1,
+  chunkKey: boundary.chunkKey,
+  sizeX: boundary.sizeX,
+  sizeY: boundary.sizeY,
+  sizeZ: boundary.sizeZ,
+  voxelSize: boundary.voxelSize,
+  expectedRevision: 0,
+  resultingRevision: 1,
+  source: {
+    placementId: "example-block",
+    baseContentHash: "a".repeat(64), // example only: verified base content digest from host
+    gridVersion: "grid-v1",
+    operationId: "place-block-1",
+  },
+  cells: [{ index: 1, expectedSolid: 0, resultingSolid: 1 }],
+}, { revision: 0, volume });
+const nextBoundary = staged.snapshot.boundary;
+const nextVolume = staged.fluid.volume;
+// Submit nextVolume + nextBoundary together to the existing solver / transport.
+```
+
+A wet placement requires an explicit `relocateTo` six-neighbour index which
+is currently open, remains open, is exactly dry and is not claimed by another
+source in the same delta. The entire source fluid cell is transferred bit for
+bit (fill, pressure, velocity, temperature, foam), then the solid source
+is cleared of fluid and dynamic state. No fractional arithmetic or implicit
+sink is used during the edit. Unsafe displacement rejects the whole edit;
+no water is concealed inside a new solid. Removing a solid opens capacity
+without creating fluid. Dirty cell bounds include relocation destinations.
+
+Only the matching chunk/grid and current revision can advance; an exact
+immediately preceding operation can replay without another displacement when
+the caller supplies the current volume revision. Conflicting recent operation
+IDs, old revisions, missing/invalid fields, non-canonical cell order, occupancy
+mismatch, unsafe relocation and precommit abort reject without changing
+editor state or input arrays. Operation IDs are unique per host chunk; a host
+owns durable idempotency/authorization/audit state for earlier operations.
+The returned pair and safe source correlation fields belong to the successful
+in-memory transaction; the host must persist/upload the pair together and
+must not reuse stale volume data. This does not couple porosity, heat transfer,
+phase, contamination or material wetness; those and upstream projection remain
+tracked separately. See [ADR-0011](docs/adrs/adr-0011-revisioned-fluid-boundary-transitions.md).
