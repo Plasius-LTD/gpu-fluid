@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Physical WebGPU finite phase transport probe</title>
+<script type="module">
+import {createFluidBoundaryField,createFluidVoxelVolume,stepFluidTransportSweep,prepareFluidPhaseSettlementV1,assertFluidPhaseTransportReadyV1,reconcileFluidPhaseTransportV1,
+  fluidTransportSweepWgsl,packFluidTransportSweep} from "../../dist/index.js";
+const adapter=await navigator.gpu?.requestAdapter();
+if(!adapter||adapter.info.isFallbackAdapter)throw new Error("Physical WebGPU adapter required.");
+const device=await adapter.requestDevice();
+const errors=[];
+device.addEventListener("uncapturederror",event=>errors.push(event.error.message));
+const module=device.createShaderModule({code:fluidTransportSweepWgsl});
+const messages=(await module.getCompilationInfo()).messages.filter(m=>m.type==="error");
+if(messages.length)throw new Error(messages.map(m=>m.message).join(";"));
+const pipeline=await device.createComputePipelineAsync({layout:"auto",compute:{module,entryPoint:"sweep"}});
+const grid={chunkKey:{fluidBodyId:"phase-water",cx:0,cy:0,cz:0},sizeX:2,sizeY:3,sizeZ:2,voxelSize:.5};
+const count=12,unitsPerCell=1000;
+const source={placementId:"wet-plot",baseContentHash:"a".repeat(64),gridVersion:"grid-v1",operationId:"initial"};
+const request=(state,id)=>({schemaVersion:1,source:{...source,operationId:id},expectedRevision:state.ledger.revision,resultingRevision:state.ledger.revision+1});
+const phaseRequest=(state,delta,id)=>({...request(state,id),phaseDeltaUnits:delta,cells:[{index:8,phaseDeltaUnits:delta}]});
+const boundary=createFluidBoundaryField({...grid,openBoundaryMask:0});
+const volume=createFluidVoxelVolume(grid);
+volume.volumeFraction[8]=1;volume.volumeFraction[10]=1;
+const initial={ledger:{schemaVersion:1,...grid,revision:0,unitsPerCell,liquidUnits:Uint32Array.from(volume.volumeFraction,v=>v*unitsPerCell),phaseUnits:new Uint32Array(count),terrainSolid:new Uint8Array(count)},snapshot:{revision:0,boundary},fluid:{revision:0,volume}};
+async function gpuSweep(fractions,solid,sweep){
+  const resources=[];
+  const buffer=(data,usage)=>{
+    const b=device.createBuffer({size:data.byteLength,usage:usage|GPUBufferUsage.COPY_DST});
+    resources.push(b);device.queue.writeBuffer(b,0,data);return b;
+  };
+  try{
+    const f=buffer(fractions,GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC);
+    const s=buffer(Uint32Array.from(solid),GPUBufferUsage.STORAGE);
+    const c=buffer(packFluidTransportSweep(sweep),GPUBufferUsage.UNIFORM);
+    const read=device.createBuffer({size:fractions.byteLength,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});resources.push(read);
+    const bind=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries:[{binding:0,resource:{buffer:f}},{binding:1,resource:{buffer:s}},{binding:2,resource:{buffer:c}}]});
+    const encoder=device.createCommandEncoder();
+    const pass=encoder.beginComputePass();pass.setPipeline(pipeline);pass.setBindGroup(0,bind);pass.dispatchWorkgroups(1);pass.end();
+    encoder.copyBufferToBuffer(f,0,read,0,fractions.byteLength);device.queue.submit([encoder.finish()]);
+    await read.mapAsync(GPUMapMode.READ);const result=new Float32Array(read.getMappedRange().slice(0));read.unmap();return result;
+  }finally{for(const b of resources)b.destroy();}
+}
+async function measure(state,parity,id){
+  assertFluidPhaseTransportReadyV1(state);
+  const sweep={...grid,axis:1,parity,rate:1},solid=state.snapshot.boundary.solid,fractions=state.fluid.volume.volumeFraction;
+  const cpu=stepFluidTransportSweep(fractions,solid,sweep);
+  const gpu=await gpuSweep(fractions,solid,sweep);
+  const next=reconcileFluidPhaseTransportV1(state,{revision:state.fluid.revision,volume:{...state.fluid.volume,volumeFraction:gpu}},request(state,id));
+  return {next,evidence:{gpu:[...gpu],cpu:[...cpu],solid:[...solid],liquid:[...next.ledger.liquidUnits],phase:[...next.ledger.phaseUnits],revision:next.ledger.revision}};
+}
+try{
+  const partial=prepareFluidPhaseSettlementV1(initial,phaseRequest(initial,900,"partial"));
+  let partialRejection;
+  try{assertFluidPhaseTransportReadyV1(partial);}catch(e){partialRejection=e.code;}
+  const frozen=prepareFluidPhaseSettlementV1(partial,phaseRequest(partial,100,"full"));
+  const blocked=await measure(frozen,1,"blocked");
+  const melted=prepareFluidPhaseSettlementV1(blocked.next,phaseRequest(blocked.next,-1000,"melt"));
+  const drained=await measure(melted,0,"drain");
+  const reopened=await measure(drained.next,1,"reopened");
+  await device.queue.onSubmittedWorkDone();
+  window.fluidPhaseProbe={adapter:{vendor:adapter.info.vendor,architecture:adapter.info.architecture},blocked:blocked.evidence,drained:drained.evidence,reopened:reopened.evidence,
+   partialRejection,partialLiquid:partial.ledger.liquidUnits[8],partialPhase:partial.ledger.phaseUnits[8],partialSolid:partial.snapshot.boundary.solid[8],errors};
+}finally{device.destroy();}
+</script>
+</html>

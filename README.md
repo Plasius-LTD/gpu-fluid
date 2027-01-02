@@ -399,3 +399,71 @@ in-memory transaction; the host must persist/upload the pair together and
 must not reuse stale volume data. This does not couple porosity, heat transfer,
 phase, contamination or material wetness; those and upstream projection remain
 tracked separately. See [ADR-0011](docs/adrs/adr-0011-revisioned-fluid-boundary-transitions.md).
+
+### Checked finite liquid/solid-phase preparation
+
+`prepareFluidPhaseSettlementV1` prepares a detached integer liquid/solid-phase
+ledger, collision boundary and liquid volume under one expected/resulting
+revision. A trusted host supplies the reviewed **signed integer conversion**
+and canonical per-cell deltas; the package does not decide effects, ownership,
+thermal thresholds, density or permission. The cell capacity is host-supplied
+(1–1,000,000 exact integer units to keep Float32 projection unambiguous). The
+ledger covers the exact current fluid grid and carries a separate non-phase
+terrain solid mask. A non-phase solid cell cannot carry liquid or phase units.
+
+Native fluid index order is `x + sizeX*(y + sizeY*z)`. Do not reinterpret
+world-generator VoxelChunk arrays, which use `x + sizeX*(z + sizeZ*y)`.
+`worldVoxelIndexToFluidIndexV1(worldIndex, grid)` maps a validated index
+between the two orders; transpose every scalar and velocity tuple, not just
+the occupancy mask. The host owns this geometry and its placement evidence.
+
+```ts
+const next = prepareFluidPhaseSettlementV1(current, {
+  schemaVersion: 1,
+  source: verifiedHostSource,
+  expectedRevision: current.ledger.revision,
+  resultingRevision: current.ledger.revision + 1,
+  phaseDeltaUnits: approvedSignedTotal,
+  cells: approvedSortedConversions,
+}, { signal });
+// Atomically CAS next.ledger, next.snapshot and next.fluid, plus the admitted
+// effect/caster and operation receipt, using the existing authoritative host.
+```
+
+Each conversion preserves local integer liquid + phase units exactly. Full
+phase capacity alone creates a binary phase blocker: liquid is converted
+before the existing editor closes that now-dry cell, and melting opens the
+blocker before adding released liquid. Partial phase remains an explicit
+non-solid residual, never an implicit full collider. Actual liquid fractions
+must be the exact Float32 projection of the ledger; no water relocation or
+replacement-water brush source is synthesized. Affected cells must have zero
+velocity and foam. Temperature is preserved and derived pressure cleared for
+host recomputation. Latent heat, density expansion and partial-solid geometry
+are not modeled here.
+
+The current binary transport kernel cannot respect fractional phase capacity
+or untracked cross-chunk flux. `assertFluidPhaseTransportReadyV1` rejects
+partial phase and open boundaries before dispatch. After a trusted, scoped
+conservative transport executes, `reconcileFluidPhaseTransportV1(current,
+transportedVolumeAtCurrentRevision, request, {signal})` prepares a new
+revision only when each resulting Float32 fraction uniquely reconstructs an
+integer quantity, no solid contains liquid, and total liquid units are exactly
+unchanged. It does not validate the provenance or locality of the trusted
+transport computation, admit external sources/sinks, or round drift into mass.
+Reject an unsupported result rather than commit it. Full phase blockers
+remain fixed through reconciliation.
+
+The returned preparations are detached and pure, including sorted dirty
+quantity-cell indices. Reprepare an identical operation on the exact base for
+deterministic replay; after commit, stale revisions reject. The host must
+deduplicate durable operation IDs before revision CAS, and update the
+non-phase terrain mask and all three snapshots together when external
+placements change. Never treat these helpers as authorization or durable
+storage. See [ADR-0012](docs/adrs/adr-0012-finite-phase-settlement.md).
+
+Independent packed consumer: install the candidate archive in a fresh folder
+alongside published `@plasius/spellcraft@0.5.0`, `@plasius/gpu-world-generator@0.2.0`,
+`@plasius/gpu-physics@0.2.0` and `@plasius/gpu-model-renderer@0.9.0`, copy
+`demo/phase-ledger-native-consumer.mjs` and run it with Node 24+. The optional
+physical WebGPU transport probe uses an already-installed Playwright:
+`npm run build && PLAYWRIGHT_MODULE=/path/to/playwright/index.mjs node tests/browser/phase-transport-physical-probe.mjs`.
