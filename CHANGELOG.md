@@ -8,6 +8,8 @@ The format is based on Keep a Changelog and this project adheres to SemVer.
 
 - Prepare exact revisioned integer liquid/solid-phase conversion and closed-grid conservative transport reconciliation; retain fractional phase and enforce native fluid index mapping (#60).
 
+## [0.3.0] - 2027-01-02
+
 - Admit revisioned authoritative aggregate fluid collision-boundary edits with exact wet-cell relocation, dirty-region evidence and fail-closed placement/replay (#57).
 
 ## [0.2.0] - 2026-12-30
@@ -224,8 +226,9 @@ The format is based on Keep a Changelog and this project adheres to SemVer.
 [0.1.11]: https://github.com/Plasius-LTD/gpu-fluid/releases/tag/v0.1.11
 [0.1.12]: https://github.com/Plasius-LTD/gpu-fluid/releases/tag/v0.1.12
 
-[Unreleased]: https://github.com/Plasius-LTD/gpu-fluid/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Plasius-LTD/gpu-fluid/compare/v0.3.0...HEAD
 [0.1.13]: https://github.com/Plasius-LTD/gpu-fluid/releases/tag/v0.1.13
 [0.1.14]: https://github.com/Plasius-LTD/gpu-fluid/releases/tag/v0.1.14
 [0.1.15]: https://github.com/Plasius-LTD/gpu-fluid/releases/tag/v0.1.15
 [0.2.0]: https://github.com/Plasius-LTD/gpu-fluid/releases/tag/v0.2.0
+[0.3.0]: https://github.com/Plasius-LTD/gpu-fluid/releases/tag/v0.3.0
