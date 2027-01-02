@@ -18,3 +18,5 @@
 - [ADR-0009: Fine smooth fluid surface ownership](./adr-0009-smooth-fluid-surface-ownership.md)
 
 - [ADR-0010: Water depth and dense impact visuals](./adr-0010-water-depth-and-dense-impact-visuals.md)
+
+- [ADR-0011: Revisioned fluid boundary edits](./adr-0011-revisioned-fluid-boundary-transitions.md)

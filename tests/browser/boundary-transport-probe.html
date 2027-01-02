@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Physical WebGPU fluid placement and transport probe</title>
+<script type="module">
+import {createFluidBoundaryEditorV1,createFluidBoundaryField,createFluidVoxelVolume,stepFluidTransportSweep,
+  fluidTransportSweepWgsl,packFluidTransportSweep} from "../../dist/index.js";
+const adapter=await navigator.gpu?.requestAdapter();
+if(!adapter||adapter.info.isFallbackAdapter)throw new Error("Physical WebGPU adapter required.");
+const device=await adapter.requestDevice();
+const errors=[];
+device.addEventListener("uncapturederror",event=>errors.push(event.error.message));
+const module=device.createShaderModule({code:fluidTransportSweepWgsl});
+const messages=(await module.getCompilationInfo()).messages.filter(m=>m.type==="error");
+if(messages.length)throw new Error(messages.map(m=>m.message).join(";"));
+const pipeline=await device.createComputePipelineAsync({layout:"auto",compute:{module,entryPoint:"sweep"}});
+const grid={chunkKey:{fluidBodyId:"river",cx:0,cy:0,cz:0},sizeX:3,sizeY:2,sizeZ:1,voxelSize:.5};
+const sweep={...grid,axis:1,parity:0,rate:1};
+const request=(revision,cells,operationId)=>({schemaVersion:1,...grid,expectedRevision:revision,resultingRevision:revision+1,
+  source:{placementId:"block",baseContentHash:"a".repeat(64),gridVersion:"grid-v1",operationId},cells});
+const create=()=>{
+  const volume=createFluidVoxelVolume(grid);volume.volumeFraction[4]=.7;
+  const boundary=createFluidBoundaryField(grid);
+  return {editor:createFluidBoundaryEditorV1(boundary,0),volume,boundary};
+};
+async function gpuSweep(fractions,solid){
+  const resources=[];
+  const buffer=(data,usage)=>{
+    const b=device.createBuffer({size:data.byteLength,usage:usage|GPUBufferUsage.COPY_DST});
+    resources.push(b);device.queue.writeBuffer(b,0,data);return b;
+  };
+  try{
+    const f=buffer(fractions,GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC);
+    const s=buffer(Uint32Array.from(solid),GPUBufferUsage.STORAGE);
+    const c=buffer(packFluidTransportSweep(sweep),GPUBufferUsage.UNIFORM);
+    const read=device.createBuffer({size:fractions.byteLength,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});resources.push(read);
+    const bind=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries:[{binding:0,resource:{buffer:f}},{binding:1,resource:{buffer:s}},{binding:2,resource:{buffer:c}}]});
+    const encoder=device.createCommandEncoder();
+    const pass=encoder.beginComputePass();pass.setPipeline(pipeline);pass.setBindGroup(0,bind);pass.dispatchWorkgroups(1);pass.end();
+    encoder.copyBufferToBuffer(f,0,read,0,fractions.byteLength);device.queue.submit([encoder.finish()]);
+    await read.mapAsync(GPUMapMode.READ);const result=new Float32Array(read.getMappedRange().slice(0));read.unmap();return result;
+  }finally{for(const b of resources)b.destroy();}
+}
+async function measure(volume,boundary){
+  const expected=stepFluidTransportSweep(volume.volumeFraction,boundary.solid,sweep);
+  const actual=await gpuSweep(volume.volumeFraction,boundary.solid);
+  return {cpu:[...expected],gpu:[...actual],solid:[...boundary.solid]};
+}
+try{
+  const {editor,volume,boundary}=create();
+  const initial=await measure(volume,boundary);
+  const placed=editor.apply(request(0,[{index:1,expectedSolid:0,resultingSolid:1}],"place"),{revision:0,volume});
+  const blocked=await measure(placed.fluid.volume,placed.snapshot.boundary);
+  const replay=editor.apply(request(0,[{index:1,expectedSolid:0,resultingSolid:1}],"place"),placed.fluid);
+  const removed=editor.apply(request(1,[{index:1,expectedSolid:1,resultingSolid:0}],"remove"),placed.fluid);
+  const reopened=await measure(removed.fluid.volume,removed.snapshot.boundary);
+  const wet=create();
+  let rejection;
+  try{wet.editor.apply(request(0,[{index:4,expectedSolid:0,resultingSolid:1}],"wet-block"),{revision:0,volume:wet.volume});}
+  catch(e){rejection=e.code;}
+  const relocated=wet.editor.apply(request(0,[{index:4,expectedSolid:0,resultingSolid:1,relocateTo:5}],"wet-place"),{revision:0,volume:wet.volume});
+  const displaced=await measure(relocated.fluid.volume,relocated.snapshot.boundary);
+  await device.queue.onSubmittedWorkDone();
+  window.fluidBoundaryProbe={adapter:{vendor:adapter.info.vendor,architecture:adapter.info.architecture},initial,blocked,reopened,displaced,
+    revision:removed.snapshot.revision,replay:replay.status,rejection,displacedCells:relocated.displacedCells,errors};
+}finally{device.destroy();}
+</script>
+</html>

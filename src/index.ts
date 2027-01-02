@@ -16,3 +16,5 @@ export * from "./water-optics.js";
 export * from "./dense-impact-spray.js";
 
 export * from "./impact-ripple.js";
+
+export * from "./boundary-transition.js";
